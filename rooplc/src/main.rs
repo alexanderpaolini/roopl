@@ -1,7 +1,9 @@
 use clap::Parser;
+use std::path::PathBuf;
 
 mod ast;
 mod lex;
+mod llvm;
 mod parse;
 mod resolver;
 mod semantics;
@@ -22,39 +24,63 @@ struct Args {
     /// Print the tokens list
     #[arg(short, long)]
     toks: bool,
+
+    /// Write LLVM IR (currently scalar static methods only).
+    #[arg(long, value_name = "FILE")]
+    emit_llvm: Option<PathBuf>,
+
+    /// Write x86-64 assembly using Clang's LLVM backend.
+    #[arg(long, value_name = "FILE")]
+    emit_x86: Option<PathBuf>,
 }
 
 fn main() {
-    let args = Args::parse();
+    if let Err(error) = run(Args::parse()) {
+        eprintln!("{error}");
+        std::process::exit(1);
+    }
+}
 
-    let entry = args.input;
-
-    let resolver = match resolver::ModuleResolver::new(entry) {
-        Ok(resolver) => resolver,
-        Err(e) => {
-            eprintln!("{:?}", e);
-            return;
+fn run(args: Args) -> Result<(), String> {
+    let input = std::fs::canonicalize(&args.input).map_err(|e| format!("{}: {e}", args.input))?;
+    for output in [&args.emit_llvm, &args.emit_x86].into_iter().flatten() {
+        if std::fs::canonicalize(output).ok().as_ref() == Some(&input) {
+            return Err("output must not overwrite the input source".into());
         }
-    };
-
-    let res = resolver.resolve();
-
-    if let Err(errors) = res {
-        for error in errors {
-            eprintln!("{:?}", error);
-        }
-        return;
+    }
+    if args.emit_llvm.is_some() && args.emit_llvm == args.emit_x86 {
+        return Err("LLVM IR and assembly need different output files".into());
     }
 
-    let program = res.unwrap();
+    let resolver = resolver::ModuleResolver::new(args.input).map_err(|e| format!("{e:?}"))?;
+    let program = resolver.resolve().map_err(|errors| {
+        errors
+            .iter()
+            .map(|e| format!("{e:?}"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    })?;
 
     if args.ast {
         println!("{program}");
     }
 
-    if let Err(errors) = semantics::check(program) {
-        for error in errors {
-            eprintln!("{:?}", error);
+    semantics::check(program.clone()).map_err(|errors| {
+        errors
+            .iter()
+            .map(|e| format!("{e:?}"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    })?;
+
+    if args.emit_llvm.is_some() || args.emit_x86.is_some() {
+        let ir = llvm::emit(&program)?;
+        if let Some(output) = args.emit_llvm {
+            std::fs::write(&output, &ir).map_err(|e| format!("{}: {e}", output.display()))?;
+        }
+        if let Some(output) = args.emit_x86 {
+            llvm::write_x86(&ir, &output)?;
         }
     }
+    Ok(())
 }

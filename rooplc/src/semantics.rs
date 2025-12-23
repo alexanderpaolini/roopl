@@ -185,6 +185,13 @@ impl TypeCheck {
 
     fn process_method_member(&mut self, meth: &ast::MethodMember, class_name: &str) {
         self.st.push();
+        if let Some(class_type) = self.te.classes.get(class_name) {
+            for (name, ty) in &class_type.static_members {
+                if matches!(ty, Type::MethodSig { .. }) {
+                    self.st.insert(name.clone(), ty.clone());
+                }
+            }
+        }
         self.st
             .insert("this".to_string(), Type::Object(class_name.to_string()));
 
@@ -240,7 +247,7 @@ impl TypeCheck {
                 else_branch,
             }) => {
                 let cond_type = self.check_expr(condition);
-                if cond_type != Type::Int {
+                if cond_type != Type::Boolean {
                     self.errors.push(TypeError::InvalidOperation(
                         "if condition must be a boolean".to_string(),
                     ));
@@ -472,7 +479,12 @@ impl TypeCheck {
 
     fn check_access(&mut self, access: &ast::AccessExpr) -> Type {
         let object_type = self.check_expr(&access.object);
-        if let Type::Object(class_name) = object_type {
+        let class_name = match object_type {
+            Type::Class(name) if access.is_static => Some(name),
+            Type::Object(name) if !access.is_static => Some(name),
+            _ => None,
+        };
+        if let Some(class_name) = class_name {
             if let Some(class_type) = self.te.classes.get(&class_name) {
                 let props = if access.is_static {
                     &class_type.static_members

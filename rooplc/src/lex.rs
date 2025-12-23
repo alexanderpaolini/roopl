@@ -140,7 +140,7 @@ impl Lexer {
                 }
                 '!' => {
                     if self.peek_next() == Some('=') {
-                        self.advance_n(2);
+                        self.advance();
                         self.emit(TokenKind::BangEquals, start, 2);
                     } else {
                         self.emit(TokenKind::Bang, start, 1);
@@ -170,7 +170,7 @@ impl Lexer {
                 '^' => self.emit(TokenKind::Caret, start, 1),
                 '&' => {
                     if self.peek_next() == Some('&') {
-                        self.advance_n(2);
+                        self.advance();
                         self.emit(TokenKind::DoubleAnd, start, 2);
                     } else {
                         self.emit(TokenKind::And, start, 1);
@@ -178,7 +178,7 @@ impl Lexer {
                 }
                 '|' => {
                     if self.peek_next() == Some('|') {
-                        self.advance_n(2);
+                        self.advance();
                         self.emit(TokenKind::DoublePipe, start, 2);
                     } else {
                         self.emit(TokenKind::Pipe, start, 1);
@@ -190,7 +190,7 @@ impl Lexer {
                 '}' => self.emit(TokenKind::RightBracket, start, 1),
                 '<' => {
                     if self.peek_next() == Some('=') {
-                        self.advance_n(2);
+                        self.advance();
                         self.emit(TokenKind::LessThanEqualTo, start, 2);
                     } else {
                         self.emit(TokenKind::LessThan, start, 1);
@@ -198,7 +198,7 @@ impl Lexer {
                 }
                 '>' => {
                     if self.peek_next() == Some('=') {
-                        self.advance_n(2);
+                        self.advance();
                         self.emit(TokenKind::GreaterThanEqualTo, start, 2);
                     } else {
                         self.emit(TokenKind::GreaterThan, start, 1);
@@ -206,7 +206,7 @@ impl Lexer {
                 }
                 '=' => {
                     if self.peek_next() == Some('=') {
-                        self.advance_n(2);
+                        self.advance();
                         self.emit(TokenKind::EqualsEquals, start, 2);
                     } else {
                         self.emit(TokenKind::Equals, start, 1);

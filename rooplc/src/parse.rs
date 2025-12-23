@@ -451,6 +451,7 @@ impl Parser {
             "float" => Type::Float,
             "string" => Type::String,
             "void" => Type::Void,
+            "boolean" => Type::Boolean,
             _ => Type::Named(ty),
         })
     }
@@ -556,7 +557,7 @@ impl Parser {
         let mut expr = self.parse_equality();
 
         while let Some(tok) = self.peek() {
-            if tok.kind == TokenKind::And {
+            if tok.kind == TokenKind::DoubleAnd {
                 self.consume();
                 let right = self.parse_equality();
                 expr = self.make_expr(ExprKind::Binary(BinaryExpr {
